@@ -200,14 +200,23 @@
       a = seededShuffle(ids, seed + k * 7919);
       if (ok(a)) return a;
     }
-    return a;
+    // Fallback (practically never reached): first version of every story, then the second ones.
+    // With at least 2 stories this never puts two versions of one story next to each other.
+    const first = [], second = [], seenStory = {};
+    seededShuffle(ids, seed).forEach(function (id) {
+      const st = POST_BY_ID[id].story;
+      (seenStory[st] ? second : first).push(id); seenStory[st] = true;
+    });
+    return first.concat(second);
   }
 
-  // Every set: same size, each story with exactly one 'true' and one 'misleading' post.
+  // Every set: same size, each story with exactly one 'true' and one 'misleading' post,
+  // STORIES_PER_SET stories (from posts.js), and the same topics (one story per topic) in every set.
   function validateSets() {
     const problems = [];
     const seen = {};
     const sizes = [];
+    const topicSigs = [];
     SETS.forEach(function (s) {
       const arr = (window.POST_SETS || {})[s];
       if (!Array.isArray(arr)) { problems.push(s + ' missing'); return; }
@@ -223,7 +232,16 @@
         const v = stories[k].slice().sort().join('+');
         if (v !== 'misleading+true') problems.push(s + ' story "' + k + '" needs one true and one misleading post (has: ' + v + ')');
       });
+      const nStories = Object.keys(stories).length;
+      if (window.STORIES_PER_SET && nStories !== window.STORIES_PER_SET) problems.push(s + ' has ' + nStories + ' stories (expected ' + window.STORIES_PER_SET + ')');
+      const topicOf = {};
+      arr.forEach(function (p) { topicOf[p.story] = p.topic; });
+      const topics = Object.keys(topicOf).map(function (k) { return topicOf[k]; }).sort();
+      if (topics.some(function (x, i) { return i && x === topics[i - 1]; })) problems.push(s + ' has more than one story for a topic');
+      topicSigs.push(s + ':' + topics.join('/'));
     });
+    const sig = function (x) { return x.slice(x.indexOf(':') + 1); };
+    if (topicSigs.some(function (x) { return sig(x) !== sig(topicSigs[0]); })) problems.push('sets do not have the same topics: ' + topicSigs.join(' | '));
     if (sizes.length && sizes.some(function (n) { return n !== sizes[0]; })) problems.push('sets have different sizes: ' + sizes.join(' / '));
     return problems;
   }

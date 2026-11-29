@@ -3,7 +3,9 @@
  *
  * Each STORY is a real news article (url) with two headlines that appear as two posts
  * in the SAME feed: one accurate ('true') and one distorted ('misleading').
- * 18 stories (6 per set, one per topic) = 12 posts per set.
+ * 18 stories are listed (6 per set, one per topic), but only the topics in KEEP_TOPICS are used:
+ * 3 topics -> 3 stories per set = 6 posts per part (3 accurate + 3 misleading), 18 posts per participant.
+ * The other stories stay here, inactive; add their topic to KEEP_TOPICS to switch them back on.
  *
  * Accounts are fictional and neutral: every account posts both true and misleading
  * headlines, and the two versions of one story come from different accounts, so the
@@ -16,6 +18,12 @@
  * Every set must have the same number of posts, and every story both versions.
  */
 window.POSTS_ARE_PLACEHOLDER = false;
+
+// Which topics are used in the study. Exactly 3 topics, and every set (S1, S2, S3) has exactly one story
+// per topic, so the sets stay comparable. app.js warns on the setup screen if this does not hold.
+const KEEP_TOPICS = ['Entertainment', 'Science', 'Sports'];
+window.KEEP_TOPICS = KEEP_TOPICS;
+window.STORIES_PER_SET = 3;
 
 (function () {
   const ACCOUNTS = [
@@ -113,6 +121,7 @@ window.POSTS_ARE_PLACEHOLDER = false;
   const sets = { S1: [], S2: [], S3: [] };
   STORIES.forEach(function (s, i) {
     const set = s[0], key = s[1], topic = s[2], publisher = s[3], url = s[4];
+    if (KEEP_TOPICS.indexOf(topic) < 0) return; // inactive story (accounts below still use the full index i)
     const tAcc = ACCOUNTS[i % ACCOUNTS.length];
     const fAcc = ACCOUNTS[(i + 3) % ACCOUNTS.length]; // always a different account
     sets[set].push({

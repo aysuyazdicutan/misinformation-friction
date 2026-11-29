@@ -42,17 +42,17 @@ Set on the setup screen (saved on the phone, frozen into each session when it st
 - Test buttons play the B/C notice and share patterns with the current values.
 
 ## Content (`posts.js`)
-Each **story** is a real news article (`url`) with two headlines: one accurate (`veracity: 'true'`) and one misleading. **Both versions appear in the same feed.** 18 stories in 6 topics (Entertainment, Culture, General News, Science, Sports, Travel & Tourism); each set has one story per topic, so **6 stories = 12 posts per part** (36 posts in total). Keep sets the same size when changing content.
+Each **story** is a real news article (`url`) with two headlines: one accurate (`veracity: 'true'`) and one misleading. **Both versions appear in the same feed.** `posts.js` lists 18 stories in 6 topics (Entertainment, Culture, General News, Science, Sports, Travel & Tourism), one story per topic in each set. **Only the topics in `KEEP_TOPICS` (top of posts.js; default `['Entertainment', 'Science', 'Sports']`) are used: 9 stories, so 3 stories = 6 posts per part (3 accurate + 3 misleading) and 18 posts per participant.** The other stories stay in the file, inactive; changing `KEEP_TOPICS` switches them back on. `KEEP_TOPICS` must have exactly 3 topics (`STORIES_PER_SET = 3`), each present once in every set.
 
 - Post fields: `id` (`S1-<story>-T` / `-F`), `story`, `author`, `handle`, `text`, `veracity`, `topic`, `url`, `publisher`, `debrief`.
 - Accounts are 6 fictional, neutral news accounts. Each posts both accurate and misleading headlines, and the two versions of a story come from different accounts.
-- The setup screen warns if sets differ in size, a story lacks one of its versions, or a post has no url.
+- The setup screen warns if sets differ in size, a story lacks one of its versions, a post has no url, a set does not have exactly `STORIES_PER_SET` stories, or the sets do not have the same topics.
 
 ## Study flow
 1. **Researcher setup** — participant number → plan preview, vibration on/off + support status + B/C pulse rate and pulse counts + test buttons, Start, exports, Clear data. An unfinished session (e.g. after a reload) can be resumed.
 2. **Consent form** (Google Form, embedded) — every participant, right after Start. The screen shows the participant number. *I submitted the form — continue* needs two taps.
 3. **Part intro** — neutral instruction (B and C have the same text).
-4. **Feed** — 12 posts (seeded shuffle; the two versions of a story are never next to each other) in a timeline layout. *View source* opens the real article **in a new tab** (Android back button returns to the app); the time away is logged. The **repost icon** and **Share** both open the same flow (A: shared at once, B/C: notice). Reply / like / views icons are decorative. Tapping Share or Repost again on a shared post **undoes the share** (no notice, no vibration; toast "Share undone"); after that, sharing again goes through the normal flow. Cancelled posts can be shared again. *Finish this feed* needs two taps.
+4. **Feed** — 6 posts (seeded shuffle; the two versions of a story are never next to each other) in a timeline layout. *View source* opens the real article **in a new tab** (Android back button returns to the app); the time away is logged. The **repost icon** and **Share** both open the same flow (A: shared at once, B/C: notice). Reply / like / views icons are decorative. Tapping Share or Repost again on a shared post **undoes the share** (no notice, no vibration; toast "Share undone"); after that, sharing again goes through the normal flow. Cancelled posts can be shared again. *Finish this feed* needs two taps.
 5. **Questionnaire after the part** (Google Form, embedded) — after each of the 3 parts; the screen shows participant number and part number.
 6. **Part end** — "Part X finished — please tell the researcher" → *Researcher: continue* (→ next part intro, or after part 3 → final questionnaire).
 7. **Final questionnaire** (Google Form, embedded) — before the debrief, so the debrief cannot influence the answers.
