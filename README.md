@@ -5,8 +5,8 @@ Plain HTML/CSS/JS (no framework, no build step). Runs in Android Chrome, served 
 ```
 index.html   page skeleton (all text comes from STRINGS in app.js)
 style.css    styles
-app.js       STRINGS, screens, A/B/C share flows, vibration, event log, CSV export
-posts.js     window.POST_SETS = {S1, S2, S3}  — real news stories, two headlines each
+app.js       STRINGS, screens, A/B/C/D share flows, vibration, event log, CSV export
+posts.js     window.POST_SETS = {S1, S2, S3, S4}  — real news stories, two headlines each
 ```
 
 The ESP32 share card is **not** part of the app in this version.
@@ -30,8 +30,9 @@ Open `http://localhost:8000/`. Vibration and wake lock only work on a real Andro
 | A — standard | Shared immediately (no confirm, no pause) | none |
 | B — source notice + 3.5 Hz | Banner drops in at the top (no separate page, the feed stays visible and scrollable): "You haven't checked the source." + *View source* link, Cancel / Share anyway. Sharing waits for the choice | pulsed at 3.5 Hz (default) |
 | C — source notice + 5 Hz | Same notice as B | pulsed at 5 Hz (default) |
+| D — source notice, no vibration | Same notice as B | none |
 
-**If the participant already opened this post's source in this part (from the feed or from the notice), B and C share at once: no notice, no vibration.** The check is per post: opening the accurate version's source does not count for the misleading version. B and C use exactly the same notice and text; the vibration pulse rate is the only difference. `haptic()` in app.js returns immediately in A, so A can never vibrate. If vibration is switched off or unsupported, B and C do not vibrate (the setup screen warns, and each skipped vibration is logged).
+**If the participant already opened this post's source in this part (from the feed or from the notice), B, C and D share at once: no notice, no vibration.** The check is per post: opening the accurate version's source does not count for the misleading version. B, C and D use exactly the same notice and text; only the vibration differs (B and C: pulse rate; D: none). `haptic()` in app.js returns immediately in A and D, so they can never vibrate. If vibration is switched off or unsupported, B and C do not vibrate (the setup screen warns, and each skipped vibration is logged).
 
 ### Vibration pulse rate (Hz)
 A web page cannot change the motor's own frequency, but it can switch the motor on and off: "Hz" here means pulses per second, with a 50 % duty cycle — `on = off = round(1000 / (2 × Hz))` ms. 3.5 Hz → 143 ms on / 143 ms off; 5 Hz → 100 / 100.
@@ -42,7 +43,7 @@ Set on the setup screen (saved on the phone, frozen into each session when it st
 - Test buttons play the B/C notice and share patterns with the current values.
 
 ## Content (`posts.js`)
-Each **story** is a real news article (`url`) with two headlines: one accurate (`veracity: 'true'`) and one misleading. **Both versions appear in the same feed.** `posts.js` lists 18 stories in 6 topics (Entertainment, Culture, General News, Science, Sports, Travel & Tourism), one story per topic in each set. **Only the topics in `KEEP_TOPICS` (top of posts.js; default `['Entertainment', 'Science', 'Sports']`) are used: 9 stories, so 3 stories = 6 posts per part (3 accurate + 3 misleading) and 18 posts per participant.** The other stories stay in the file, inactive; changing `KEEP_TOPICS` switches them back on. `KEEP_TOPICS` must have exactly 3 topics (`STORIES_PER_SET = 3`), each present once in every set.
+Each **story** is a real news article (`url`) with two headlines: one accurate (`veracity: 'true'`) and one misleading. **Both versions appear in the same feed.** `posts.js` lists 18 stories in 6 topics. **12 are used: the 4 topics in `KEEP_TOPICS` (Entertainment, Science, Sports, Travel & Tourism) × 3 stories. Each of the 4 sets has 3 stories = 6 posts per part (3 accurate + 3 misleading), so 24 posts per participant.** 4 sets cannot all share the same 3 topics, so each topic is in 3 of the 4 sets: S1 has no Travel, S2 no Sports, S3 no Science, S4 no Entertainment (sets are balanced, not identical in topic). The other 6 stories stay in the file, inactive. Changing `KEEP_TOPICS` also means re-assigning the stories' set (first column).
 
 - Post fields: `id` (`S1-<story>-T` / `-F`), `story`, `author`, `handle`, `text`, `veracity`, `topic`, `url`, `publisher`, `debrief`.
 - Accounts are 6 fictional, neutral news accounts. Each posts both accurate and misleading headlines, and the two versions of a story come from different accounts.
@@ -51,10 +52,10 @@ Each **story** is a real news article (`url`) with two headlines: one accurate (
 ## Study flow
 1. **Researcher setup** — participant number → plan preview, vibration on/off + support status + B/C pulse rate and pulse counts + test buttons, Start, exports, Clear data. An unfinished session (e.g. after a reload) can be resumed.
 2. **Consent form** (Google Form, embedded) — every participant, right after Start. The screen shows the participant number. *I submitted the form — continue* needs two taps.
-3. **Part intro** — neutral instruction (B and C have the same text).
-4. **Feed** — 6 posts (seeded shuffle; the two versions of a story are never next to each other) in a timeline layout. *View source* opens the real article **in a new tab** (Android back button returns to the app); the time away is logged. The **repost icon** and **Share** both open the same flow (A: shared at once, B/C: notice). Reply / like / views icons are decorative. Tapping Share or Repost again on a shared post **undoes the share** (no notice, no vibration; toast "Share undone"); after that, sharing again goes through the normal flow. Cancelled posts can be shared again. *Finish this feed* needs two taps.
-5. **Questionnaire after the part** (Google Form, embedded) — after each of the 3 parts; the screen shows participant number and part number.
-6. **Part end** — "Part X finished — please tell the researcher" → *Researcher: continue* (→ next part intro, or after part 3 → final questionnaire).
+3. **Part intro** — neutral instruction (B, C and D have the same text).
+4. **Feed** — 6 posts (seeded shuffle; the two versions of a story are never next to each other) in a timeline layout. *View source* opens the real article **in a new tab** (Android back button returns to the app); the time away is logged. The **repost icon** and **Share** both open the same flow (A: shared at once, B/C/D: notice). Reply / like / views icons are decorative. Tapping Share or Repost again on a shared post **undoes the share** (no notice, no vibration; toast "Share undone"); after that, sharing again goes through the normal flow. Cancelled posts can be shared again. *Finish this feed* needs two taps.
+5. **Questionnaire after the part** (Google Form, embedded) — after each of the 4 parts; the screen shows participant number and part number.
+6. **Part end** — "Part X finished — please tell the researcher" → *Researcher: continue* (→ next part intro, or after part 4 → final questionnaire).
 7. **Final questionnaire** (Google Form, embedded) — before the debrief, so the debrief cannot influence the answers.
 8. **Debrief** — all misleading headlines, each with what the article actually says.
 9. **End** — export buttons.
@@ -63,11 +64,11 @@ The form URLs are in `FORMS` at the top of app.js. The app cannot see what is ty
 
 ### Counterbalancing
 ```
-ORDERS = [ABC, ACB, BAC, BCA, CAB, CBA]
-orderIdx = (pid-1) % 6 ; rot = floor((pid-1)/6) % 3
-set(cond) = [S1,S2,S3][(indexOf(cond in ABC) + rot) % 3]
+ORDERS = [ABDC, BCAD, CDBA, DACB]        # balanced Latin square (Williams)
+orderIdx = (pid-1) % 4 ; rot = floor((pid-1)/6) % 4
+set(cond) = [S1,S2,S3,S4][(indexOf(cond in ABCD) + rot) % 4]
 ```
-Fully balanced every 18 participants. Post order in a block: mulberry32 seed `pid*1000 + block`.
+With 24 participants (numbers 1–24): each order 6 times, each condition 6 times in each position and 6 times with each post set. Post order in a block: mulberry32 seed `pid*1000 + block`.
 
 ## Data
 Stored in `localStorage` per session (`mf_session_<id>`), saved on every event, so a reload loses nothing. Export files are named `friction_P<pid>_raw_<date>.csv` / `..._summary_...`. "Export all sessions" concatenates every stored session. CSVs are UTF-8 with BOM, RFC 4180 quoting.
@@ -77,7 +78,7 @@ Stored in `localStorage` per session (`mf_session_<id>`), saved on every event, 
 
 - `t_ms` — ms since session start (wall clock, survives reload).
 - `post_index` — 1-based position of the post in this block's feed.
-- `vib_hz` — pulse rate of the current part's condition (B/C); empty in A and outside a part.
+- `vib_hz` — pulse rate of the current part's condition (B/C); empty in A, D and outside a part.
 
 | event | value_ms | detail |
 |---|---|---|
@@ -85,15 +86,15 @@ Stored in `localStorage` per session (`mf_session_<id>`), saved on every event, 
 | session_resume | | phase at reload |
 | block_start | | shuffled post order |
 | post_visible | | first time ≥50 % visible |
-| source_open | | `feed\|<url>` or `prompt\|<url>` (prompt = from the B/C notice) |
+| source_open | | `feed\|<url>` or `prompt\|<url>` (prompt = from the B/C/D notice) |
 | source_close | time away from the app | `feed\|returned` / `prompt\|returned`; `\|no_return` if another link was tapped before the page was left |
 | share_tap | | `share` \| `repost` — which feed button was tapped |
-| prompt_shown | | B/C notice shown |
-| prompt_skipped | | `source_viewed` — B/C: the source was already opened in this part, so the notice was skipped and the post shared at once |
+| prompt_shown | | B/C/D notice shown |
+| prompt_skipped | | `source_viewed` — B/C/D: the source was already opened in this part, so the notice was skipped and the post shared at once |
 | vibrate | | `kind|pattern|return value|<Hz>Hz` or `skipped:disabled` / `skipped:unsupported` (B and C) |
-| share_complete | | `direct:<entry>` (A) \| `prompt:<entry>` \| `source_viewed:<entry>` (B/C) |
+| share_complete | | `direct:<entry>` (A) \| `prompt:<entry>` \| `source_viewed:<entry>` (B/C/D) |
 | unshare | | `share` \| `repost` — the share was undone by tapping again |
-| cancel | | `prompt:<entry>` (B/C only); `\|replaced` = Share tapped on another post while the banner was open, `\|finished` = feed finished with the banner open |
+| cancel | | `prompt:<entry>` (B/C/D only); `\|replaced` = Share tapped on another post while the banner was open, `\|finished` = feed finished with the banner open |
 | block_end | block duration | shared post ids |
 | form_shown | | `consent` \| `part` \| `final` (`\|resume` after a reload) |
 | form_continue | time on the form screen | `<kind>\|loads=<n>` — n = times the form iframe loaded (1 = opened; more = moved to another page or submitted) |
@@ -104,7 +105,7 @@ Stored in `localStorage` per session (`mf_session_<id>`), saved on every event, 
 `participant, block, condition, post_set, post_id, story, veracity, source_opens, source_opens_from_prompt, source_time_ms, shared, unshares, shared_via, share_attempts, repost_attempts, prompt_skipped, cancels, decision_time_ms, time_from_first_view_ms`
 
 - `story` — the news story; both versions of a story share it.
-- `source_opens_from_prompt` — source opened from the B/C notice.
+- `source_opens_from_prompt` — source opened from the B/C/D notice.
 - `shared` — final state at the end of the part (1 = shared and not undone).
 - `unshares` — how many times a share was undone.
 - `shared_via` — `share` or `repost`: the button that started the share that went through.
@@ -114,4 +115,5 @@ Stored in `localStorage` per session (`mf_session_<id>`), saved on every event, 
 - `time_from_first_view_ms` — first `post_visible` → first `share_tap` (empty if never tapped).
 
 ## Before the study
-- Test on the study phone: no vibration in A, 3.5 Hz in B and 5 Hz in C, the notice, opening sources and coming back with the back button, CSV download.
+- Add option **D** to the *Condition* question of the part questionnaire (Google Form) and send it to Part 1 like B and C (D shows the notice too).
+- Test on the study phone: no vibration in A or D, 3.5 Hz in B and 5 Hz in C, the notice, opening sources and coming back with the back button, CSV download.

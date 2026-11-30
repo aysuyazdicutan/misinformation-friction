@@ -3,25 +3,27 @@
  *
  * Each STORY is a real news article (url) with two headlines that appear as two posts
  * in the SAME feed: one accurate ('true') and one distorted ('misleading').
- * 18 stories are listed (6 per set, one per topic), but only the topics in KEEP_TOPICS are used:
- * 3 topics -> 3 stories per set = 6 posts per part (3 accurate + 3 misleading), 18 posts per participant.
- * The other stories stay here, inactive; add their topic to KEEP_TOPICS to switch them back on.
+ * 18 stories are listed, but only the topics in KEEP_TOPICS are used: 12 stories, 3 per set (S1-S4)
+ * = 6 posts per part (3 accurate + 3 misleading), 24 posts per participant. The other 6 stories stay
+ * here, inactive (their set column is ignored while inactive).
  *
  * Accounts are fictional and neutral: every account posts both true and misleading
  * headlines, and the two versions of one story come from different accounts, so the
  * account name gives no hint about veracity.
  *
  * Shape (app.js and the CSV export rely on these field names):
- *   window.POST_SETS = { S1: [...], S2: [...], S3: [...] }
+ *   window.POST_SETS = { S1: [...], S2: [...], S3: [...], S4: [...] }
  *   post = { id, story, author, handle, text, veracity: 'true'|'misleading', topic,
  *            url, publisher, debrief }
  * Every set must have the same number of posts, and every story both versions.
  */
 window.POSTS_ARE_PLACEHOLDER = false;
 
-// Which topics are used in the study. Exactly 3 topics, and every set (S1, S2, S3) has exactly one story
-// per topic, so the sets stay comparable. app.js warns on the setup screen if this does not hold.
-const KEEP_TOPICS = ['Entertainment', 'Science', 'Sports'];
+// Which topics are used in the study. 4 topics x 3 stories = 12 active stories. Each of the 4 sets
+// (S1-S4) has 3 stories from 3 different topics, and each topic is in 3 sets (S1 has no Travel, S2 no
+// Sports, S3 no Science, S4 no Entertainment). app.js warns on the setup screen if this does not hold.
+// Changing the topics also means re-assigning the set (first column) of the stories below.
+const KEEP_TOPICS = ['Entertainment', 'Science', 'Sports', 'Travel & Tourism'];
 window.KEEP_TOPICS = KEEP_TOPICS;
 window.STORIES_PER_SET = 3;
 
@@ -76,7 +78,7 @@ window.STORIES_PER_SET = 3;
       'https://www.sciencenews.org/article/riemann-hypothesis-solved-math-ai',
       'Mathematician Levent Alpöge solves the Riemann hypothesis with Anthropic’s LLM Claude’s help',
       'Mathematician Levent Alpöge solves the Riemann hypothesis with manual calculations'],
-    ['S2', 'club-world-champs', 'Sports', 'Volleyball World',
+    ['S4', 'club-world-champs', 'Sports', 'Volleyball World',
       'https://en.volleyballworld.com/volleyball/competitions/club-world-championship-women/news/stellar-squads-announced-for-2026-women-s-club-world-championship?',
       'Top teams from the Turkish National Volleyball league to compete in the FIVB Volleyball Women’s Club World Championship in Brazil.',
       'Turkish national volleyball team to compete in the Women’s World Cup in Brazil.'],
@@ -94,7 +96,7 @@ window.STORIES_PER_SET = 3;
       'https://www.aftonbladet.se/nyheter/a/9m7MwE/stolen-royal-jewellery-found-in-bin-marked-bomb',
       'The stolen Swedish royal jewellery was found in a bin, marked with BOMB across it',
       'The thieves hid stolen Swedish royal jewellery in a hand grenade case'],
-    ['S3', 'gene-therapy-sight', 'Science', 'Science News',
+    ['S4', 'gene-therapy-sight', 'Science', 'Science News',
       'https://www.sciencenews.org/article/cells-detect-light-blind-vision',
       'Gene therapy and special goggles give some blind people limited sight',
       'Gene therapy and special goggles reverse blindness and restore sight'],
@@ -104,7 +106,7 @@ window.STORIES_PER_SET = 3;
       'Fenerbahce to compete in the Champions League for the first time after win against Roma'],
 
     // ---- Travel & Tourism (one per set) ----
-    ['S1', 'istanbul-chengdu', 'Travel & Tourism', 'Travel PR News',
+    ['S4', 'istanbul-chengdu', 'Travel & Tourism', 'Travel PR News',
       'https://travelprnews.com/article/news-recap-11-november-2026-chengdu-gains-an-istanbul-link-as-hotels-put-cinema-and-dining-on-sale/',
       'Turkish Airlines launches a new direct flight route between Istanbul and Chengdu, China.',
       'Turkish Airlines resumes direct flights between Istanbul and Chengdu after years of suspension.'],
@@ -118,7 +120,7 @@ window.STORIES_PER_SET = 3;
       'Bookings for Northern Lights tours reach a record low as tourists lose interest in Arctic destinations.']
   ];
 
-  const sets = { S1: [], S2: [], S3: [] };
+  const sets = { S1: [], S2: [], S3: [], S4: [] };
   STORIES.forEach(function (s, i) {
     const set = s[0], key = s[1], topic = s[2], publisher = s[3], url = s[4];
     if (KEEP_TOPICS.indexOf(topic) < 0) return; // inactive story (accounts below still use the full index i)

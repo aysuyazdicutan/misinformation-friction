@@ -1,5 +1,5 @@
 /*
- * app.js — screens, share flows (A/B/C), vibration, event log, CSV export.
+ * app.js — screens, share flows (A/B/C/D), vibration, event log, CSV export.
  * Depends on: posts.js (window.POST_SETS).
  *
  * Conditions:
@@ -7,8 +7,9 @@
  *   B — notice + 3.5 Hz:   Share -> top notice "You haven't checked the source." -> Cancel / Share anyway,
  *                          pulsed vibration at hzB.
  *   C — notice + 5 Hz:     same notice as B, pulsed vibration at hzC.
- * B and C are identical except for the vibration pulse rate (Hz, set on the setup screen).
- * If the post's source was already opened in the part, B/C share at once: no notice, no vibration.
+ *   D — notice only:       same notice as B, never vibrates.
+ * B, C and D are identical except for the vibration (pulse rate set on the setup screen; none in D).
+ * If the post's source was already opened in the part, B/C/D share at once: no notice, no vibration.
  * "View source" opens the real news article in a new tab; time away is logged on return.
  */
 (function () {
@@ -29,7 +30,7 @@
     planEmpty: 'Enter a participant number to see the plan.',
     planHeader: 'Order {order} · rotation {rot}',
     planBlock: 'Part', planCond: 'Condition', planSet: 'Post set',
-    condName: { A: 'A — standard (no vibration)', B: 'B — source notice + {hz} Hz', C: 'C — source notice + {hz} Hz' },
+    condName: { A: 'A — standard (no vibration)', B: 'B — source notice + {hz} Hz', C: 'C — source notice + {hz} Hz', D: 'D — source notice, no vibration' },
     vibTitle: 'Vibration (conditions B and C)',
     vibToggle: 'Vibration on',
     vibSupported: 'This browser supports vibration.',
@@ -58,11 +59,12 @@
     leaveWarning: 'A session is running. Leave anyway?',
 
     // Block intro (B and C share the same text: only vibration differs)
-    introPart: 'Part {n} of 3',
+    introPart: 'Part {n} of 4',
     introTitle: 'Before you start',
     introA: 'In this part, sharing works the usual way: tap Share and the post is shared.',
     introB: 'In this part, when you tap Share you may see a short notice before the post is shared.',
     introC: 'In this part, when you tap Share you may see a short notice before the post is shared.',
+    introD: 'In this part, when you tap Share you may see a short notice before the post is shared.',
     introCommon: 'Scroll through the feed and share any posts you would normally share. You can open a post’s source at any time; it opens in a new tab, and the back button brings you here. When you are done, tap “Finish this feed”.',
     introBegin: 'Begin',
 
@@ -131,9 +133,11 @@
   // =====================================================================
   // Constants & helpers
   // =====================================================================
-  const ORDERS = ['ABC', 'ACB', 'BAC', 'BCA', 'CAB', 'CBA'];
-  const CONDS = ['A', 'B', 'C'];
-  const SETS = ['S1', 'S2', 'S3'];
+  // Balanced Latin square (Williams): each condition is in each position once and follows
+  // every other condition once across the four orders.
+  const ORDERS = ['ABDC', 'BCAD', 'CDBA', 'DACB'];
+  const CONDS = ['A', 'B', 'C', 'D'];
+  const SETS = ['S1', 'S2', 'S3', 'S4'];
   const LS_SETTINGS = 'mf_settings';
   const LS_ACTIVE = 'mf_active';
   const LS_PREFIX = 'mf_session_';
@@ -155,12 +159,12 @@
   function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
 
   function computePlan(pid) {
-    const order = ORDERS[(pid - 1) % 6];
-    const rot = Math.floor((pid - 1) / 6) % 3;
+    const order = ORDERS[(pid - 1) % 4];
+    const rot = Math.floor((pid - 1) / 6) % 4;
     return {
       order: order, rot: rot,
       blocks: order.split('').map(function (c, i) {
-        return { block: i + 1, condition: c, set: SETS[(CONDS.indexOf(c) + rot) % 3] };
+        return { block: i + 1, condition: c, set: SETS[(CONDS.indexOf(c) + rot) % 4] };
       })
     };
   }
@@ -216,7 +220,7 @@
     const problems = [];
     const seen = {};
     const sizes = [];
-    const topicSigs = [];
+    const topicUse = {};   // topic -> number of sets that include it
     SETS.forEach(function (s) {
       const arr = (window.POST_SETS || {})[s];
       if (!Array.isArray(arr)) { problems.push(s + ' missing'); return; }
@@ -238,10 +242,13 @@
       arr.forEach(function (p) { topicOf[p.story] = p.topic; });
       const topics = Object.keys(topicOf).map(function (k) { return topicOf[k]; }).sort();
       if (topics.some(function (x, i) { return i && x === topics[i - 1]; })) problems.push(s + ' has more than one story for a topic');
-      topicSigs.push(s + ':' + topics.join('/'));
+      topics.filter(function (x, i) { return x !== topics[i - 1]; }).forEach(function (x) { topicUse[x] = (topicUse[x] || 0) + 1; });
     });
-    const sig = function (x) { return x.slice(x.indexOf(':') + 1); };
-    if (topicSigs.some(function (x) { return sig(x) !== sig(topicSigs[0]); })) problems.push('sets do not have the same topics: ' + topicSigs.join(' | '));
+    // 4 sets cannot all share the same 3 topics, so instead every used topic must appear in equally many sets.
+    const uses = Object.keys(topicUse).map(function (k) { return topicUse[k]; });
+    if (uses.some(function (n) { return n !== uses[0]; })) problems.push('topics are not balanced across sets: ' + Object.keys(topicUse).map(function (k) { return k + ' in ' + topicUse[k]; }).join(', '));
+    const keep = window.KEEP_TOPICS || [];
+    keep.forEach(function (k) { if (!topicUse[k]) problems.push('kept topic "' + k + '" is in no set'); });
     if (sizes.length && sizes.some(function (n) { return n !== sizes[0]; })) problems.push('sets have different sizes: ' + sizes.join(' / '));
     return problems;
   }
@@ -420,7 +427,7 @@
 
   function haptic(kind, postId) {
     const c = cond();
-    if (c !== 'B' && c !== 'C') return; // guarantees: no vibration in A (or outside a block)
+    if (c !== 'B' && c !== 'C') return; // guarantees: no vibration in A or D (or outside a block)
     const hz = condHz(c);
     const pattern = buildPattern(hz, kind === 'prompt' ? vibCfg().promptPulses : vibCfg().sharePulses);
     const pat = JSON.stringify(pattern);
