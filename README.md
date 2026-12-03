@@ -39,8 +39,8 @@ A web page cannot change the motor's own frequency, but it can switch the motor 
 
 Set on the setup screen (saved on the phone, frozen into each session when it starts):
 - **B pulse rate** (default 3.5 Hz) and **C pulse rate** (default 5 Hz), 1–20 Hz in 0.5 steps.
-- **Pulses when the notice opens** (default 1) and **pulses when shared** (default 2), 1–20, same for B and C. N pulses → pattern `[on, off, …, on]`.
-- Test buttons play the B/C notice and share patterns with the current values.
+- **Pulses when the notice opens** (default 1), 1–20, same for B and C. N pulses → pattern `[on, off, …, on]`. The only vibration is when the notice opens; **nothing vibrates when a post is shared** (not even via *Share anyway*).
+- Test buttons play the B and C notice pattern with the current values.
 
 ## Content (`posts.js`)
 Each **story** is a real news article (`url`) with two headlines: one accurate (`veracity: 'true'`) and one misleading. **Both versions appear in the same feed.** `posts.js` lists 18 stories in 6 topics. **12 are used: the 4 topics in `KEEP_TOPICS` (Entertainment, Science, Sports, Travel & Tourism) × 3 stories. Each of the 4 sets has 3 stories = 6 posts per part (3 accurate + 3 misleading), so 24 posts per participant.** 4 sets cannot all share the same 3 topics, so each topic is in 3 of the 4 sets: S1 has no Travel, S2 no Sports, S3 no Science, S4 no Entertainment (sets are balanced, not identical in topic). The other 6 stories stay in the file, inactive. Changing `KEEP_TOPICS` also means re-assigning the stories' set (first column).
@@ -82,7 +82,7 @@ Stored in `localStorage` per session (`mf_session_<id>`), saved on every event, 
 
 | event | value_ms | detail |
 |---|---|---|
-| session_start | | order, rotation, plan, placeholder flag, hzB, hzC, pulse counts, user agent |
+| session_start | | order, rotation, plan, placeholder flag, hzB, hzC, pulse count, user agent |
 | session_resume | | phase at reload |
 | block_start | | shuffled post order |
 | post_visible | | first time ≥50 % visible |

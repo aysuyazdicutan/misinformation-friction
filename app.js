@@ -39,12 +39,9 @@
     hzBLabel: 'B pulse rate (Hz)',
     hzCLabel: 'C pulse rate (Hz)',
     promptPulsesLabel: 'Pulses when the notice opens',
-    sharePulsesLabel: 'Pulses when shared',
     vibPreview: 'B: {bOn} ms on / {bOn} ms off · C: {cOn} ms on / {cOn} ms off',
     testBPrompt: 'Test B notice',
-    testBShare: 'Test B share',
     testCPrompt: 'Test C notice',
-    testCShare: 'Test C share',
     vibTestResult: 'navigator.vibrate returned: {r}',
     startBtn: 'Start session',
     dataTitle: 'Data',
@@ -321,7 +318,7 @@
   // =====================================================================
   // Settings & session state (persisted to localStorage)
   // =====================================================================
-  const VIB_DEFAULTS = { hzB: 3.5, hzC: 5, promptPulses: 1, sharePulses: 2 };
+  const VIB_DEFAULTS = { hzB: 3.5, hzC: 5, promptPulses: 1 };
   const settings = Object.assign({ vib: true }, VIB_DEFAULTS, JSON.parse(lsGet(LS_SETTINGS) || '{}'));
   function saveSettings() { lsSet(LS_SETTINGS, JSON.stringify(settings)); }
 
@@ -429,7 +426,7 @@
     const c = cond();
     if (c !== 'B' && c !== 'C') return; // guarantees: no vibration in A or D (or outside a block)
     const hz = condHz(c);
-    const pattern = buildPattern(hz, kind === 'prompt' ? vibCfg().promptPulses : vibCfg().sharePulses);
+    const pattern = buildPattern(hz, vibCfg().promptPulses);
     const pat = JSON.stringify(pattern);
     const tag = '|' + hz + 'Hz';
     if (!settings.vib) { log('vibrate', { post_id: postId, detail: kind + '|' + pat + '|skipped:disabled' + tag }); return; }
@@ -501,8 +498,7 @@
   const VIB_INPUTS = [
     { id: 'hzBInput', key: 'hzB', min: 1, max: 20, step: 0.5 },
     { id: 'hzCInput', key: 'hzC', min: 1, max: 20, step: 0.5 },
-    { id: 'promptPulsesInput', key: 'promptPulses', min: 1, max: 20, step: 1 },
-    { id: 'sharePulsesInput', key: 'sharePulses', min: 1, max: 20, step: 1 }
+    { id: 'promptPulsesInput', key: 'promptPulses', min: 1, max: 20, step: 1 }
   ];
   function readVibInputs(writeBack) {
     VIB_INPUTS.forEach(function (f) {
@@ -518,7 +514,7 @@
   function testVibration(c, kind) {
     readVibInputs(true);
     const hz = c === 'B' ? settings.hzB : settings.hzC;
-    const pattern = buildPattern(hz, kind === 'prompt' ? settings.promptPulses : settings.sharePulses);
+    const pattern = buildPattern(hz, settings.promptPulses);
     const r = navigator.vibrate(pattern);
     $('vibTestResult').textContent = t('vibTestResult', { r: r }) + ' · ' + hz + ' Hz · ' + JSON.stringify(pattern);
   }
@@ -539,7 +535,7 @@
   function renderSetup() {
     $('vibToggle').checked = !!settings.vib;
     VIB_INPUTS.forEach(function (f) { $(f.id).value = settings[f.key]; });
-    ['btnTestBPrompt', 'btnTestBShare', 'btnTestCPrompt', 'btnTestCShare'].forEach(function (id) { $(id).disabled = !VIB_SUPPORTED; });
+    ['btnTestBPrompt', 'btnTestCPrompt'].forEach(function (id) { $(id).disabled = !VIB_SUPPORTED; });
     renderVibStatus();
     if (window.POSTS_ARE_PLACEHOLDER) { $('placeholderWarning').hidden = false; $('placeholderWarning').textContent = t('placeholderWarning'); }
     const probs = validateSets();
@@ -559,14 +555,14 @@
     session = {
       id: 'P' + pid + '-' + now.toString(36),
       pid: pid, plan: plan, startEpoch: now,
-      vib: { hzB: settings.hzB, hzC: settings.hzC, promptPulses: settings.promptPulses, sharePulses: settings.sharePulses },
+      vib: { hzB: settings.hzB, hzC: settings.hzC, promptPulses: settings.promptPulses },
       blockIdx: 0, phase: 'consent', finishedAt: null, seq: 0, events: [],
       blocks: plan.blocks.map(function (b) {
         const ids = window.POST_SETS[b.set].map(function (p) { return p.id; });
         return { order: feedOrder(ids, pid * 1000 + b.block), shared: [], visible: [] };
       })
     };
-    log('session_start', { detail: 'order=' + plan.order + ';rot=' + plan.rot + ';plan=' + plan.blocks.map(function (b) { return b.condition + ':' + b.set; }).join(',') + ';placeholder=' + (window.POSTS_ARE_PLACEHOLDER ? 1 : 0) + ';hzB=' + session.vib.hzB + ';hzC=' + session.vib.hzC + ';prompt_pulses=' + session.vib.promptPulses + ';share_pulses=' + session.vib.sharePulses + ';ua=' + navigator.userAgent });
+    log('session_start', { detail: 'order=' + plan.order + ';rot=' + plan.rot + ';plan=' + plan.blocks.map(function (b) { return b.condition + ':' + b.set; }).join(',') + ';placeholder=' + (window.POSTS_ARE_PLACEHOLDER ? 1 : 0) + ';hzB=' + session.vib.hzB + ';hzC=' + session.vib.hzC + ';prompt_pulses=' + session.vib.promptPulses  + ';ua=' + navigator.userAgent });
     requestWakeLock();
     goPhase();
   }
@@ -824,8 +820,7 @@
     const id = activePostId;
     if (!id) return;
     log('share_complete', { post_id: id, detail: via + ':' + activeEntry });
-    // No share vibration when the question was skipped (source already viewed): C then behaves like B.
-    if (via !== 'source_viewed') haptic('done', id);
+    // No vibration when the post is shared: the only vibration is when the notice opens (B, C).
     const bs = blockState();
     if (bs.shared.indexOf(id) < 0) bs.shared.push(id);
     saveSession();
@@ -1007,9 +1002,7 @@
       $(f.id).addEventListener('change', function () { readVibInputs(true); });
     });
     $('btnTestBPrompt').addEventListener('click', function () { testVibration('B', 'prompt'); });
-    $('btnTestBShare').addEventListener('click', function () { testVibration('B', 'done'); });
     $('btnTestCPrompt').addEventListener('click', function () { testVibration('C', 'prompt'); });
-    $('btnTestCShare').addEventListener('click', function () { testVibration('C', 'done'); });
     $('btnStart').addEventListener('click', function () { const pid = parsePid(); if (pid) startSession(pid); });
     $('btnResume').addEventListener('click', resumeSession);
     $('btnExportRaw').addEventListener('click', function () { exportSession('raw'); });
