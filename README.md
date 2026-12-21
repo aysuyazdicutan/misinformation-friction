@@ -121,3 +121,11 @@ Stored in `localStorage` per session (`mf_session_<id>`), saved on every event, 
 ## Before the study
 - Add option **D** to the *Condition* question of the part questionnaire (Google Form) and send it to Part 1 like B and C (D shows the notice too).
 - Test on the study phone: no vibration in A or D, 3.5 Hz in B and 5 Hz in C, the notice, opening sources and coming back with the back button, CSV download.
+
+## Final demo mode
+
+The **Final demo** button on the setup screen opens an endless feed for demonstrations:
+all posts from every set (S1–S4) in one shuffled list, which starts over from the first post as you scroll down.
+It behaves like condition C (top notice when the source hasn't been checked, short-source warning),
+but the notice vibration runs at 2 Hz (250 ms on / 250 ms off) with the pulse count from setup.
+Nothing is saved or exported, and no participant number is needed. Reload the page to leave the demo.

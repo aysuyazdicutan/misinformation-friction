@@ -44,6 +44,8 @@
     testCPrompt: 'Test C notice',
     vibTestResult: 'navigator.vibrate returned: {r}',
     startBtn: 'Start session',
+    demoBtn: 'Final demo',
+    demoHint: 'Endless feed with all posts, behaves like condition C with a 2 Hz (250 ms on / 250 ms off) vibration. Nothing is saved. Reload the page to leave.',
     dataTitle: 'Data',
     dataInfo: 'Export uses the most recent session ({sid}). {n} sessions stored on this phone.',
     dataNone: 'No sessions stored yet.',
@@ -140,6 +142,9 @@
   const LS_ACTIVE = 'mf_active';
   const LS_PREFIX = 'mf_session_';
   const VIB_SUPPORTED = 'vibrate' in navigator;
+  // Final demo: all posts, endless feed, condition C behaviour with a 2 Hz (250/250 ms) vibration. Not saved.
+  const DEMO_COND = 'C';
+  const DEMO_HZ = 2;
 
   // Google Forms shown inside the app (iframe). consent: start of every session;
   // part: after each of the 3 parts; final: after the last part, before the debrief.
@@ -329,7 +334,7 @@
      phase: 'consent' | 'intro' | 'feed' | 'survey' | 'blockEnd' | 'final' | 'debrief' | 'done' */
 
   function saveSession() {
-    if (!session) return;
+    if (!session || session.demo) return; // demo runs in memory only
     if (!lsSet(LS_PREFIX + session.id, JSON.stringify(session))) {
       toast('⚠ Could not save log (storage full?) — export now.');
     }
@@ -571,6 +576,30 @@
     goPhase();
   }
 
+  // Final demo: every post from every set, endless (the feed repeats from the top as you scroll),
+  // notice + short-source warning as in C, vibration at DEMO_HZ. Kept in memory only.
+  function startDemo() {
+    readVibInputs(true);
+    const now = Date.now();
+    let ids = [];
+    SETS.forEach(function (st) { ids = ids.concat((window.POST_SETS[st] || []).map(function (p) { return p.id; })); });
+    // Order where no story repeats back-to-back, also across the seam where the list starts again.
+    let order = ids;
+    for (let k = 0; k < 200; k++) {
+      order = feedOrder(ids, now + k);
+      if (order.length < 2 || POST_BY_ID[order[0]].story !== POST_BY_ID[order[order.length - 1]].story) break;
+    }
+    session = {
+      id: 'DEMO-' + now.toString(36), pid: 'DEMO', demo: true, startEpoch: now,
+      plan: { order: DEMO_COND, rot: 0, blocks: [{ block: 1, condition: DEMO_COND, set: 'ALL' }] },
+      vib: { hzB: settings.hzB, hzC: DEMO_HZ, promptPulses: settings.promptPulses },
+      blockIdx: 0, phase: 'feed', finishedAt: null, seq: 0, events: [],
+      blocks: [{ order: order, shared: [], visible: [], startEpoch: now }]
+    };
+    requestWakeLock();
+    renderFeed();
+  }
+
   function resumeSession() {
     const s = loadSession(lsGet(LS_ACTIVE));
     if (!s) return;
@@ -705,7 +734,23 @@
     if (observer) observer.disconnect();
     observer = 'IntersectionObserver' in window ? new IntersectionObserver(onIntersect, { threshold: 0.5 }) : null;
 
-    bs.order.forEach(function (id) {
+    appendPosts(bs.order);
+    $('btnFinishFeed').parentNode.hidden = !!session.demo;
+    resetFinishButton();
+    showScreen('feed');
+  }
+
+  // Demo: when the reader gets near the bottom, the same list is appended again, so the feed
+  // starts over from the first post and never ends.
+  function demoScrollCheck() {
+    if (!session || !session.demo || session.phase !== 'feed') return;
+    if (window.innerHeight + window.scrollY > document.documentElement.scrollHeight - 1500) appendPosts(blockState().order);
+  }
+  window.addEventListener('scroll', demoScrollCheck, { passive: true });
+
+  function appendPosts(ids) {
+    const list = $('feedList');
+    ids.forEach(function (id) {
       const p = POST_BY_ID[id];
       const li = el('li', { class: 'tweet', 'data-id': id, 'aria-label': t('postAria', { author: p.author }) });
       const body = el('div', { class: 'tweet-body' });
@@ -738,8 +783,6 @@
       if (observer) observer.observe(li);
       else markVisible(id);
     });
-    resetFinishButton();
-    showScreen('feed');
   }
 
   function onIntersect(entries) {
@@ -756,21 +799,21 @@
   }
 
   function updateShareButton(id) {
-    const btn = document.querySelector('[data-share="' + id + '"]');
-    if (!btn) return;
     const isShared = blockState().shared.indexOf(id) >= 0;
-    btn.textContent = '';
-    btn.setAttribute('aria-pressed', isShared ? 'true' : 'false');
-    if (isShared) btn.setAttribute('aria-label', t('sharedAria')); else btn.removeAttribute('aria-label');
-    btn.appendChild(icon(isShared ? 'check' : 'share'));
-    btn.appendChild(el('span', { text: isShared ? t('shared').replace(' ✓', '') : t('share') }));
-    btn.classList.toggle('shared', isShared);
-    const rp = document.querySelector('[data-repost="' + id + '"]');
-    if (rp) {
+    // The demo feed repeats, so a post can be on screen more than once: update every copy.
+    document.querySelectorAll('[data-share="' + id + '"]').forEach(function (btn) {
+      btn.textContent = '';
+      btn.setAttribute('aria-pressed', isShared ? 'true' : 'false');
+      if (isShared) btn.setAttribute('aria-label', t('sharedAria')); else btn.removeAttribute('aria-label');
+      btn.appendChild(icon(isShared ? 'check' : 'share'));
+      btn.appendChild(el('span', { text: isShared ? t('shared').replace(' ✓', '') : t('share') }));
+      btn.classList.toggle('shared', isShared);
+    });
+    document.querySelectorAll('[data-repost="' + id + '"]').forEach(function (rp) {
       rp.classList.toggle('shared', isShared);
       rp.setAttribute('aria-pressed', isShared ? 'true' : 'false');
       rp.setAttribute('aria-label', isShared ? t('repostedAria') : t('repost'));
-    }
+    });
   }
 
   let finishArmed = false, finishTimer = 0;
@@ -926,7 +969,7 @@
   });
 
   window.addEventListener('beforeunload', function (e) {
-    if (session && session.phase !== 'done') { e.preventDefault(); e.returnValue = t('leaveWarning'); return t('leaveWarning'); }
+    if (session && !session.demo && session.phase !== 'done') { e.preventDefault(); e.returnValue = t('leaveWarning'); return t('leaveWarning'); }
   });
 
   // =====================================================================
@@ -1035,6 +1078,7 @@
     $('btnTestBPrompt').addEventListener('click', function () { testVibration('B', 'prompt'); });
     $('btnTestCPrompt').addEventListener('click', function () { testVibration('C', 'prompt'); });
     $('btnStart').addEventListener('click', function () { const pid = parsePid(); if (pid) startSession(pid); });
+    if ($('btnDemo')) $('btnDemo').addEventListener('click', startDemo); // guard: an older cached index.html has no demo button
     $('btnResume').addEventListener('click', resumeSession);
     $('btnExportRaw').addEventListener('click', function () { exportSession('raw'); });
     $('btnExportSummary').addEventListener('click', function () { exportSession('summary'); });
