@@ -88,7 +88,7 @@ Stored in `localStorage` per session (`mf_session_<id>`), saved on every event, 
 | post_visible | | first time ≥50 % visible |
 | source_open | | `feed\|<url>` or `prompt\|<url>` (prompt = from the B/C/D notice) |
 | source_close | time away from the app | `feed\|returned` / `prompt\|returned`; `\|no_return` if another link was tapped before the page was left. `\|after_warning` if this post's short-visit warning was already shown in this part (also on `source_open`) |
-| source_short_warning | time away from the app | `feed` / `prompt` (+`\|after_warning`) — B/C/D only: came back from the source in < 10 s; the 3 s "Are you sure you read the whole source?" notice was shown |
+| source_short_warning | time away from the app | `feed` / `prompt` (+`\|after_warning`) — B/C/D only: came back from the source in < 10 s; the 5 s "Are you sure you read the whole source?" notice was shown |
 | share_tap | | `share` \| `repost` — which feed button was tapped |
 | prompt_shown | | B/C/D notice shown |
 | prompt_skipped | | `source_viewed` — B/C/D: the source was already opened in this part, so the notice was skipped and the post shared at once |

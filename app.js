@@ -456,6 +456,8 @@
     const n = $('toast');
     n.textContent = msg; n.hidden = false;
     n.classList.toggle('toast-warn', variant === 'warn');
+    // The warning sits at the top; if the B/C/D notice banner is open, place it just below so it doesn't hide it.
+    n.style.top = (variant === 'warn' && promptOpen()) ? Math.round(document.querySelector('#ov-prompt .notice').getBoundingClientRect().bottom + 8) + 'px' : '';
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { n.hidden = true; }, ms || 1600);
   }
@@ -870,11 +872,11 @@
   // source_open is logged on the tap; source_close when the participant comes back to the
   // app (page visible again), with the time away in value_ms.
   // =====================================================================
-  // B/C/D only: if the participant comes back from a source in under SHORT_SOURCE_MS, a 3 s warning is shown
-  // (source_short_warning). Later opens/closes of that post's source in the same part carry
+  // B/C/D only: if the participant comes back from a source in under SHORT_SOURCE_MS, a 5 s warning is shown
+  // (source_short_warning), at the top of the screen. Later opens/closes of that post's source in the same part carry
   // `|after_warning` in detail, so re-visits after the warning and their duration can be analysed.
   const SHORT_SOURCE_MS = 10000;
-  const SHORT_WARNING_SHOW_MS = 3000;
+  const SHORT_WARNING_SHOW_MS = 5000;
   let sourceState = null; // { postId, context, t0, left, afterWarning }
 
   function warnedBefore(id) {
