@@ -87,7 +87,8 @@ Stored in `localStorage` per session (`mf_session_<id>`), saved on every event, 
 | block_start | | shuffled post order |
 | post_visible | | first time ≥50 % visible |
 | source_open | | `feed\|<url>` or `prompt\|<url>` (prompt = from the B/C/D notice) |
-| source_close | time away from the app | `feed\|returned` / `prompt\|returned`; `\|no_return` if another link was tapped before the page was left |
+| source_close | time away from the app | `feed\|returned` / `prompt\|returned`; `\|no_return` if another link was tapped before the page was left. `\|after_warning` if this post's short-visit warning was already shown in this part (also on `source_open`) |
+| source_short_warning | time away from the app | `feed` / `prompt` (+`\|after_warning`) — B/C/D only: came back from the source in < 10 s; the 3 s "Are you sure you read the whole source?" notice was shown |
 | share_tap | | `share` \| `repost` — which feed button was tapped |
 | prompt_shown | | B/C/D notice shown |
 | prompt_skipped | | `source_viewed` — B/C/D: the source was already opened in this part, so the notice was skipped and the post shared at once |
@@ -102,10 +103,13 @@ Stored in `localStorage` per session (`mf_session_<id>`), saved on every event, 
 | session_end | session duration | |
 
 ### Summary CSV (one row per post per block)
-`participant, block, condition, post_set, post_id, story, veracity, source_opens, source_opens_from_prompt, source_time_ms, shared, unshares, shared_via, share_attempts, repost_attempts, prompt_skipped, cancels, decision_time_ms, time_from_first_view_ms`
+`participant, block, condition, post_set, post_id, story, veracity, source_opens, source_opens_from_prompt, source_time_ms, short_source_warnings, reopened_after_warning, source_opens_after_warning, source_time_after_warning_ms, shared, unshares, shared_via, share_attempts, repost_attempts, prompt_skipped, cancels, decision_time_ms, time_from_first_view_ms`
 
 - `story` — the news story; both versions of a story share it.
 - `source_opens_from_prompt` — source opened from the B/C/D notice.
+- `short_source_warnings` — how many times the < 10 s warning was shown for this post (always 0 in A).
+- `reopened_after_warning` — 1 if the source was opened again after the first warning, 0 if not; empty if no warning.
+- `source_opens_after_warning` / `source_time_after_warning_ms` — opens and total time away (ms) after the first warning; empty if no warning.
 - `shared` — final state at the end of the part (1 = shared and not undone).
 - `unshares` — how many times a share was undone.
 - `shared_via` — `share` or `repost`: the button that started the share that went through.

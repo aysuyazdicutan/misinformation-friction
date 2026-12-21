@@ -74,6 +74,7 @@
     shared: 'Shared ✓',
     sharedToast: 'Shared',
     unsharedToast: 'Share undone',
+    shortSourceWarning: 'Are you sure you read the whole source? You may have missed something!',
     sharedAria: 'Shared. Tap again to undo',
     repostedAria: 'Reposted. Tap again to undo',
     finishFeed: 'Finish this feed',
@@ -451,11 +452,12 @@
   function showOverlay(id, on) { $(id).hidden = !on; updateBodyLock(); }
 
   let toastTimer = 0;
-  function toast(msg) {
+  function toast(msg, ms, variant) {
     const n = $('toast');
     n.textContent = msg; n.hidden = false;
+    n.classList.toggle('toast-warn', variant === 'warn');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { n.hidden = true; }, 1600);
+    toastTimer = setTimeout(function () { n.hidden = true; }, ms || 1600);
   }
 
   function fillStaticStrings() {
@@ -868,19 +870,38 @@
   // source_open is logged on the tap; source_close when the participant comes back to the
   // app (page visible again), with the time away in value_ms.
   // =====================================================================
-  let sourceState = null; // { postId, context, t0, left }
+  // B/C/D only: if the participant comes back from a source in under SHORT_SOURCE_MS, a 3 s warning is shown
+  // (source_short_warning). Later opens/closes of that post's source in the same part carry
+  // `|after_warning` in detail, so re-visits after the warning and their duration can be analysed.
+  const SHORT_SOURCE_MS = 10000;
+  const SHORT_WARNING_SHOW_MS = 3000;
+  let sourceState = null; // { postId, context, t0, left, afterWarning }
+
+  function warnedBefore(id) {
+    const blockNo = curBlock().block;
+    return session.events.some(function (e) {
+      return e.event === 'source_short_warning' && e.post_id === id && e.block === blockNo;
+    });
+  }
 
   function sourceOpened(id, context) {
     if (sourceState) closeSource('no_return'); // previous link never took the page away
-    sourceState = { postId: id, context: context, t0: performance.now(), left: false };
-    log('source_open', { post_id: id, detail: context + '|' + POST_BY_ID[id].url });
+    const after = warnedBefore(id);
+    sourceState = { postId: id, context: context, t0: performance.now(), left: false, afterWarning: after };
+    log('source_open', { post_id: id, detail: context + '|' + POST_BY_ID[id].url + (after ? '|after_warning' : '') });
   }
 
   function closeSource(how) {
     if (!sourceState) return;
     const s = sourceState;
     sourceState = null;
-    log('source_close', { post_id: s.postId, value_ms: performance.now() - s.t0, detail: s.context + (how ? '|' + how : '') });
+    const away = performance.now() - s.t0;
+    log('source_close', { post_id: s.postId, value_ms: away, detail: s.context + (how ? '|' + how : '') + (s.afterWarning ? '|after_warning' : '') });
+    // Not in condition A (control): there the source is never followed by any notice.
+    if (how === 'returned' && away < SHORT_SOURCE_MS && cond() !== 'A') {
+      log('source_short_warning', { post_id: s.postId, value_ms: away, detail: s.context + (s.afterWarning ? '|after_warning' : '') });
+      toast(t('shortSourceWarning'), SHORT_WARNING_SHOW_MS, 'warn');
+    }
   }
 
   // =====================================================================
@@ -927,7 +948,7 @@
   }
 
   const SUM_COLS = ['participant', 'block', 'condition', 'post_set', 'post_id', 'story', 'veracity', 'source_opens', 'source_opens_from_prompt',
-    'source_time_ms', 'shared', 'unshares', 'shared_via', 'share_attempts', 'repost_attempts', 'prompt_skipped', 'cancels', 'decision_time_ms', 'time_from_first_view_ms'];
+    'source_time_ms', 'short_source_warnings', 'reopened_after_warning', 'source_opens_after_warning', 'source_time_after_warning_ms', 'shared', 'unshares', 'shared_via', 'share_attempts', 'repost_attempts', 'prompt_skipped', 'cancels', 'decision_time_ms', 'time_from_first_view_ms'];
 
   function summaryCSV(s) {
     const rows = [];
@@ -938,9 +959,13 @@
         const count = function (name, detail) {
           return pe.filter(function (e) { return e.event === name && (detail == null || e.detail === detail || e.detail.indexOf(detail + '|') === 0); }).length;
         };
+        let warned = false, opensAfterWarn = 0, timeAfterWarn = 0;
         let finalShared = false, sourceTime = 0, lastTap = null, lastEntry = '', sharedVia = '', decision = '', firstView = null, firstTap = null;
         pe.forEach(function (e) {
           if (e.event === 'source_close' && e.value_ms !== '') sourceTime += Number(e.value_ms);
+          if (warned && e.event === 'source_open') opensAfterWarn++;
+          if (warned && e.event === 'source_close' && e.value_ms !== '') timeAfterWarn += Number(e.value_ms);
+          if (e.event === 'source_short_warning') warned = true;
           if (e.event === 'post_visible' && firstView == null) firstView = e.t_ms;
           if (e.event === 'share_tap') { lastTap = e.t_ms; lastEntry = e.detail; if (firstTap == null) firstTap = e.t_ms; }
           if (e.event === 'share_complete') { sharedVia = lastEntry; finalShared = true; }
@@ -951,6 +976,10 @@
           participant: s.pid, block: b.block, condition: b.condition, post_set: b.set, post_id: p.id, story: p.story, veracity: p.veracity,
           source_opens: count('source_open'), source_opens_from_prompt: count('source_open', 'prompt'),
           source_time_ms: sourceTime,
+          short_source_warnings: count('source_short_warning'),
+          reopened_after_warning: warned ? (opensAfterWarn > 0 ? 1 : 0) : '',
+          source_opens_after_warning: warned ? opensAfterWarn : '',
+          source_time_after_warning_ms: warned ? timeAfterWarn : '',
           shared: finalShared ? 1 : 0,
           unshares: count('unshare'),
           shared_via: sharedVia,
