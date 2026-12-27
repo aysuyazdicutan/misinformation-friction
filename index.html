@@ -57,8 +57,20 @@
     </section>
 
     <section class="panel">
+      <label class="switch-row">
+        <input type="checkbox" id="demoNoticeToggle">
+        <span data-s="demoNoticeLabel"></span>
+      </label>
+      <div class="vib-grid">
+        <label for="demoHzInput" data-s="demoHzLabel"></label>
+        <input id="demoHzInput" type="number" inputmode="decimal" min="1" max="20" step="0.5">
+      </div>
+      <p id="demoPreview" class="muted"></p>
+      <div class="row wrap">
+        <button type="button" id="btnTestDemoPrompt" class="btn" data-s="testDemoPrompt"></button>
+      </div>
       <button type="button" id="btnDemo" class="btn big" data-s="demoBtn"></button>
-      <p class="muted" data-s="demoHint"></p>
+      <p id="demoHint" class="muted"></p>
     </section>
 
     <section class="panel">

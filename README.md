@@ -28,17 +28,18 @@ Open `http://localhost:8000/`. Vibration and wake lock only work on a real Andro
 | | After tapping Share | Vibration |
 |---|---|---|
 | A — standard | Shared immediately (no confirm, no pause) | none |
-| B — source notice + 3.5 Hz | Banner drops in at the top (no separate page, the feed stays visible and scrollable): "You haven't checked the source." + *View source* link, Cancel / Share anyway. Sharing waits for the choice | pulsed at 3.5 Hz (default) |
-| C — source notice + 5 Hz | Same notice as B | pulsed at 5 Hz (default) |
+| B — source notice + 2 Hz | Banner drops in at the top (no separate page, the feed stays visible and scrollable): "You haven't checked the source." + *View source* link, Cancel / Share anyway. Sharing waits for the choice | pulsed at 2 Hz (default) |
+| C — source notice + 6 Hz | Same notice as B | pulsed at 6 Hz (default) |
 | D — source notice, no vibration | Same notice as B | none |
 
 **If the participant already opened this post's source in this part (from the feed or from the notice), B, C and D share at once: no notice, no vibration.** The check is per post: opening the accurate version's source does not count for the misleading version. B, C and D use exactly the same notice and text; only the vibration differs (B and C: pulse rate; D: none). `haptic()` in app.js returns immediately in A and D, so they can never vibrate. If vibration is switched off or unsupported, B and C do not vibrate (the setup screen warns, and each skipped vibration is logged).
 
 ### Vibration pulse rate (Hz)
-A web page cannot change the motor's own frequency, but it can switch the motor on and off: "Hz" here means pulses per second, with a 50 % duty cycle — `on = off = round(1000 / (2 × Hz))` ms. 3.5 Hz → 143 ms on / 143 ms off; 5 Hz → 100 / 100.
+A web page cannot change the motor's own frequency, but it can switch the motor on and off: "Hz" here means pulses per second, with a 50 % duty cycle — `on = off = round(1000 / (2 × Hz))` ms. 2 Hz → 250 ms on / 250 ms off; 6 Hz → 83 / 83.
 
 Set on the setup screen (saved on the phone, frozen into each session when it starts):
-- **B pulse rate** (default 3.5 Hz) and **C pulse rate** (default 5 Hz), 1–20 Hz in 0.5 steps.
+- **B pulse rate** (default 2 Hz) and **C pulse rate** (default 6 Hz), 1–20 Hz in 0.5 steps.
+  A phone that already saved other values keeps them: check that the setup screen shows 2 and 6 before the study.
 - **Pulses when the notice opens** (default 1), 1–20, same for B and C. N pulses → pattern `[on, off, …, on]`. The only vibration is when the notice opens; **nothing vibrates when a post is shared** (not even via *Share anyway*).
 - Test buttons play the B and C notice pattern with the current values.
 
@@ -120,12 +121,16 @@ Stored in `localStorage` per session (`mf_session_<id>`), saved on every event, 
 
 ## Before the study
 - Add option **D** to the *Condition* question of the part questionnaire (Google Form) and send it to Part 1 like B and C (D shows the notice too).
-- Test on the study phone: no vibration in A or D, 3.5 Hz in B and 5 Hz in C, the notice, opening sources and coming back with the back button, CSV download.
+- Test on the study phone: no vibration in A or D, 2 Hz in B and 6 Hz in C, the notice, opening sources and coming back with the back button, CSV download.
 
 ## Final demo mode
 
 The **Final demo** button on the setup screen opens an endless feed for demonstrations:
 all posts from every set (S1–S4) in one shuffled list, which starts over from the first post as you scroll down.
-It behaves like condition C (top notice when the source hasn't been checked, short-source warning),
-but the notice vibration runs at 2 Hz (250 ms on / 250 ms off) with the pulse count from setup.
+Two controls above the button set how it behaves (saved on the phone):
+- **Show source notice in the demo** (default on): on → behaves like condition C (top notice when the source
+  hasn't been checked, short-source warning); off → behaves like condition A (Share shares directly, no notice,
+  no vibration, no short-source warning).
+- **Demo pulse rate (Hz)** (default 2 = 250 ms on / 250 ms off): the notice vibration rate, with the pulse count
+  from setup. **Test demo notice** plays it. The global Vibration on/off switch also applies.
 Nothing is saved or exported, and no participant number is needed. Reload the page to leave the demo.

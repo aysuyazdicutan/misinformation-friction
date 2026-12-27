@@ -4,9 +4,9 @@
  *
  * Conditions:
  *   A — standard:          Share -> shared at once. No vibration.
- *   B — notice + 3.5 Hz:   Share -> top notice "You haven't checked the source." -> Cancel / Share anyway,
+ *   B — notice + 2 Hz:     Share -> top notice "You haven't checked the source." -> Cancel / Share anyway,
  *                          pulsed vibration at hzB.
- *   C — notice + 5 Hz:     same notice as B, pulsed vibration at hzC.
+ *   C — notice + 6 Hz:     same notice as B, pulsed vibration at hzC.
  *   D — notice only:       same notice as B, never vibrates.
  * B, C and D are identical except for the vibration (pulse rate set on the setup screen; none in D).
  * If the post's source was already opened in the part, B/C/D share at once: no notice, no vibration.
@@ -45,7 +45,12 @@
     vibTestResult: 'navigator.vibrate returned: {r}',
     startBtn: 'Start session',
     demoBtn: 'Final demo',
-    demoHint: 'Endless feed with all posts, behaves like condition C with a 2 Hz (250 ms on / 250 ms off) vibration. Nothing is saved. Reload the page to leave.',
+    demoNoticeLabel: 'Show source notice in the demo',
+    demoHzLabel: 'Demo pulse rate (Hz)',
+    demoPreview: 'Demo: {on} ms on / {on} ms off',
+    testDemoPrompt: 'Test demo notice',
+    demoHintOn: 'Endless feed with all posts, behaves like condition C with a {hz} Hz ({on} ms on / {on} ms off) vibration when the notice opens. Nothing is saved. Reload the page to leave.',
+    demoHintOff: 'Endless feed with all posts, behaves like condition A: no notice, no vibration, Share shares directly. Nothing is saved. Reload the page to leave.',
     dataTitle: 'Data',
     dataInfo: 'Export uses the most recent session ({sid}). {n} sessions stored on this phone.',
     dataNone: 'No sessions stored yet.',
@@ -142,9 +147,6 @@
   const LS_ACTIVE = 'mf_active';
   const LS_PREFIX = 'mf_session_';
   const VIB_SUPPORTED = 'vibrate' in navigator;
-  // Final demo: all posts, endless feed, condition C behaviour with a 2 Hz (250/250 ms) vibration. Not saved.
-  const DEMO_COND = 'C';
-  const DEMO_HZ = 2;
 
   // Google Forms shown inside the app (iframe). consent: start of every session;
   // part: after each of the 3 parts; final: after the last part, before the debrief.
@@ -324,8 +326,8 @@
   // =====================================================================
   // Settings & session state (persisted to localStorage)
   // =====================================================================
-  const VIB_DEFAULTS = { hzB: 3.5, hzC: 5, promptPulses: 1 };
-  const settings = Object.assign({ vib: true }, VIB_DEFAULTS, JSON.parse(lsGet(LS_SETTINGS) || '{}'));
+  const VIB_DEFAULTS = { hzB: 2, hzC: 6, promptPulses: 1, demoHz: 2 };
+  const settings = Object.assign({ vib: true, demoNotice: true }, VIB_DEFAULTS, JSON.parse(lsGet(LS_SETTINGS) || '{}'));
   function saveSettings() { lsSet(LS_SETTINGS, JSON.stringify(settings)); }
 
   let session = null;
@@ -408,7 +410,7 @@
   // Vibration — the ONLY place navigator.vibrate is called during a session.
   // A never vibrates. B and C vibrate with the same pulse counts; only the pulse rate (Hz) differs.
   // "Hz" = how many times per second the motor switches on (50% duty cycle):
-  //   5 Hz -> 100 ms on / 100 ms off ; 3.5 Hz -> 143 ms on / 143 ms off.
+  //   2 Hz -> 250 ms on / 250 ms off ; 6 Hz -> 83 ms on / 83 ms off.
   // =====================================================================
   function clampNum(v, min, max, step, fallback) {
     let n = parseFloat(v);
@@ -501,16 +503,27 @@
     $('vibOffWarning').hidden = settings.vib || !VIB_SUPPORTED;
     $('vibOffWarning').textContent = t('vibOffWarning');
     $('vibPreview').textContent = t('vibPreview', { bOn: halfPeriodMs(settings.hzB), cOn: halfPeriodMs(settings.hzC) });
+    renderDemoStatus();
+  }
+  function renderDemoStatus() {
+    if (!$('demoHint')) return; // older cached index.html
+    const on = halfPeriodMs(settings.demoHz);
+    $('demoPreview').textContent = t('demoPreview', { on: on });
+    $('demoHint').textContent = settings.demoNotice ? t('demoHintOn', { hz: settings.demoHz, on: on }) : t('demoHintOff');
+    $('demoHzInput').disabled = !settings.demoNotice;
+    $('btnTestDemoPrompt').disabled = !settings.demoNotice || !VIB_SUPPORTED;
   }
 
   // Read the four vibration inputs, clamp them, save, and show the clamped values back.
   const VIB_INPUTS = [
     { id: 'hzBInput', key: 'hzB', min: 1, max: 20, step: 0.5 },
     { id: 'hzCInput', key: 'hzC', min: 1, max: 20, step: 0.5 },
-    { id: 'promptPulsesInput', key: 'promptPulses', min: 1, max: 20, step: 1 }
+    { id: 'promptPulsesInput', key: 'promptPulses', min: 1, max: 20, step: 1 },
+    { id: 'demoHzInput', key: 'demoHz', min: 1, max: 20, step: 0.5 }
   ];
   function readVibInputs(writeBack) {
     VIB_INPUTS.forEach(function (f) {
+      if (!$(f.id)) return; // older cached index.html
       const raw = $(f.id).value;
       if (!writeBack && raw === '') return; // still typing
       settings[f.key] = clampNum(raw, f.min, f.max, f.step, VIB_DEFAULTS[f.key]);
@@ -522,7 +535,7 @@
   }
   function testVibration(c, kind) {
     readVibInputs(true);
-    const hz = c === 'B' ? settings.hzB : settings.hzC;
+    const hz = c === 'B' ? settings.hzB : c === 'demo' ? settings.demoHz : settings.hzC;
     const pattern = buildPattern(hz, settings.promptPulses);
     const r = navigator.vibrate(pattern);
     $('vibTestResult').textContent = t('vibTestResult', { r: r }) + ' · ' + hz + ' Hz · ' + JSON.stringify(pattern);
@@ -543,7 +556,8 @@
 
   function renderSetup() {
     $('vibToggle').checked = !!settings.vib;
-    VIB_INPUTS.forEach(function (f) { $(f.id).value = settings[f.key]; });
+    if ($('demoNoticeToggle')) $('demoNoticeToggle').checked = !!settings.demoNotice;
+    VIB_INPUTS.forEach(function (f) { if ($(f.id)) $(f.id).value = settings[f.key]; });
     ['btnTestBPrompt', 'btnTestCPrompt'].forEach(function (id) { $(id).disabled = !VIB_SUPPORTED; });
     renderVibStatus();
     if (window.POSTS_ARE_PLACEHOLDER) { $('placeholderWarning').hidden = false; $('placeholderWarning').textContent = t('placeholderWarning'); }
@@ -577,9 +591,11 @@
   }
 
   // Final demo: every post from every set, endless (the feed repeats from the top as you scroll),
-  // notice + short-source warning as in C, vibration at DEMO_HZ. Kept in memory only.
+  // With the notice on it behaves like C at settings.demoHz (notice + short-source warning);
+  // with the notice off it behaves like A (direct share, no vibration). Kept in memory only.
   function startDemo() {
     readVibInputs(true);
+    const demoCond = settings.demoNotice ? 'C' : 'A';
     const now = Date.now();
     let ids = [];
     SETS.forEach(function (st) { ids = ids.concat((window.POST_SETS[st] || []).map(function (p) { return p.id; })); });
@@ -591,8 +607,8 @@
     }
     session = {
       id: 'DEMO-' + now.toString(36), pid: 'DEMO', demo: true, startEpoch: now,
-      plan: { order: DEMO_COND, rot: 0, blocks: [{ block: 1, condition: DEMO_COND, set: 'ALL' }] },
-      vib: { hzB: settings.hzB, hzC: DEMO_HZ, promptPulses: settings.promptPulses },
+      plan: { order: demoCond, rot: 0, blocks: [{ block: 1, condition: demoCond, set: 'ALL' }] },
+      vib: { hzB: settings.hzB, hzC: settings.demoHz, promptPulses: settings.promptPulses },
       blockIdx: 0, phase: 'feed', finishedAt: null, seq: 0, events: [],
       blocks: [{ order: order, shared: [], visible: [], startEpoch: now }]
     };
@@ -1072,11 +1088,16 @@
     $('pidInput').addEventListener('input', renderPlanPreview);
     $('vibToggle').addEventListener('change', function () { settings.vib = $('vibToggle').checked; saveSettings(); renderVibStatus(); });
     VIB_INPUTS.forEach(function (f) {
+      if (!$(f.id)) return;
       $(f.id).addEventListener('input', function () { readVibInputs(false); });
       $(f.id).addEventListener('change', function () { readVibInputs(true); });
     });
     $('btnTestBPrompt').addEventListener('click', function () { testVibration('B', 'prompt'); });
     $('btnTestCPrompt').addEventListener('click', function () { testVibration('C', 'prompt'); });
+    if ($('demoNoticeToggle')) {
+      $('demoNoticeToggle').addEventListener('change', function () { settings.demoNotice = $('demoNoticeToggle').checked; saveSettings(); renderDemoStatus(); });
+      $('btnTestDemoPrompt').addEventListener('click', function () { testVibration('demo', 'prompt'); });
+    }
     $('btnStart').addEventListener('click', function () { const pid = parsePid(); if (pid) startSession(pid); });
     if ($('btnDemo')) $('btnDemo').addEventListener('click', startDemo); // guard: an older cached index.html has no demo button
     $('btnResume').addEventListener('click', resumeSession);
